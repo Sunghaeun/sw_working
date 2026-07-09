@@ -258,13 +258,9 @@ function parseExcelFile(file){
   reader.readAsArrayBuffer(file);
 }
 
-const UNIT_PREFIX = '2017-C';
-
 function matchBySuffix(suffix){
   if(!suffix) return [];
-  return state.excelRows.filter(r =>
-    r.unitNo && r.unitNo.startsWith(UNIT_PREFIX) && r.unitNo.slice(-suffix.length) === suffix
-  );
+  return state.excelRows.filter(r => r.code.slice(-suffix.length) === suffix);
 }
 
 /* ---------------- photo handling ---------------- */
@@ -435,7 +431,7 @@ function render(){
     body = `
       <div class="panel">
         <h2>엑셀 파일 업로드</h2>
-        <p class="sub">자산코드, 사업단 자산번호 열이 포함된 재물조사 엑셀 파일을 올려주세요. 사업단 자산번호(2017-C___) 뒷자리 3자리만 입력해도 자동으로 자산코드와 사업단 자산번호를 찾아줘요.</p>
+        <p class="sub">자산코드, 사업단 자산번호 열이 포함된 재물조사 엑셀 파일을 올려주세요. 사진의 뒷자리 3자리만 입력해도 자동으로 자산코드와 사업단 자산번호를 찾아줘요.</p>
         <label class="dropzone" id="excelDrop">
           <div class="dz-title">${state.excelLoaded ? `✓ ${state.excelRows.length}건 불러옴 — 다른 파일로 교체하기` : '엑셀 파일을 여기로 끌어오거나 클릭해서 선택'}</div>
           <div class="dz-sub">.xlsx / .xls / .csv</div>
@@ -482,11 +478,11 @@ function render(){
         <div class="candidates">
           ${cands.map((c,i)=>`
             <div class="cand ${p.draft.selIdx===i?'sel':''}" data-cand="${p.id}|${i}">
-              <span class="code">${c.unitNo}</span>
-              <span class="name">${c.name}${c.code ? ' · '+c.code : ''}</span>
+              <span class="code">${c.code}</span>
+              <span class="name">${c.name}${c.unitNo ? ' · '+c.unitNo : ''}</span>
             </div>
           `).join('')}
-        </div>` : (p.draft.suffix.length>0 ? `<div class="empty" style="padding:10px 0;">${UNIT_PREFIX}${p.draft.suffix}와(과) 일치하는 사업단 자산번호가 없어요. 아래 칸에 직접 입력해주세요.</div>` : '');
+        </div>` : (p.draft.suffix.length>0 ? `<div class="empty" style="padding:10px 0;">일치하는 자산코드가 없어요. 아래 칸에 직접 입력해주세요.</div>` : '');
 
       stageHtml = `
         <div class="stage-progress">
@@ -496,8 +492,8 @@ function render(){
         <div class="photo-wrap"><img src="${p.url}"></div>
 
         <div class="suffix-row">
-          <span class="suffix-label">사업단 자산번호 뒷자리<br><span style="font-size:10px;">(${UNIT_PREFIX}___)</span></span>
-          <input class="suffix-input" id="suffixInput" maxlength="3" inputmode="numeric" value="${p.draft.suffix}" placeholder="028">
+          <span class="suffix-label">자산번호 뒷자리</span>
+          <input class="suffix-input" id="suffixInput" maxlength="3" inputmode="numeric" value="${p.draft.suffix}" placeholder="034">
         </div>
         ${candHtml}
 
