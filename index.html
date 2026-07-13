@@ -52,6 +52,7 @@
   .sub{color:var(--ink-soft);font-size:13px;margin:0 0 18px;line-height:1.55;}
 
   .dropzone{
+    display:block;width:100%;
     border:1.5px dashed var(--border);border-radius:12px;padding:30px;text-align:center;
     cursor:pointer;transition:border-color .15s, background .15s;background:#FBFAF7;
   }
@@ -179,6 +180,7 @@
 /* ---------------- state ---------------- */
 const state = {
   step: 1, // 1 excel, 2 photos, 3 matching, 4 export
+  unitPrefix: '2024-A',
   excelRows: [],      // [{code, unitNo, name, loc}]
   excelLoaded: false,
   photos: [],          // {id, file, url, ext, assigned:null|{unitNo, code, type, folder, filename}}
@@ -260,7 +262,10 @@ function parseExcelFile(file){
 
 function matchBySuffix(suffix){
   if(!suffix) return [];
-  return state.excelRows.filter(r => r.code.slice(-suffix.length) === suffix);
+  const prefix = state.unitPrefix || '';
+  return state.excelRows.filter(r =>
+    r.unitNo && r.unitNo.startsWith(prefix) && r.unitNo.slice(-suffix.length) === suffix
+  );
 }
 
 /* ---------------- photo handling ---------------- */
@@ -430,8 +435,19 @@ function render(){
   if(step === 1){
     body = `
       <div class="panel">
+        <h2>사업단 자산번호 접두어 설정</h2>
+        <p class="sub">우리 사업단의 자산번호 형식을 입력해주세요. 예: <span style="font-family:var(--mono);">2024-A</span> 형식이면 자산번호는 <span style="font-family:var(--mono);">2024-A___</span> 처럼 만들어져요. 뒷자리 3자리 검색은 이 접두어로 시작하는 항목에서만 이뤄져요.</p>
+        <div class="tag-card" style="max-width:340px;">
+          <div class="tag-field">
+            <label>사업단 자산번호 접두어</label>
+            <input id="unitPrefixInput" value="${state.unitPrefix}" placeholder="예: 2024-A">
+          </div>
+        </div>
+        <div class="hint" style="text-align:left;margin-top:8px;">현재 설정: <b>${state.unitPrefix || '(미설정)'}${state.unitPrefix ? '___' : ''}</b></div>
+      </div>
+      <div class="panel">
         <h2>엑셀 파일 업로드</h2>
-        <p class="sub">자산코드, 사업단 자산번호 열이 포함된 재물조사 엑셀 파일을 올려주세요. 사진의 뒷자리 3자리만 입력해도 자동으로 자산코드와 사업단 자산번호를 찾아줘요.</p>
+        <p class="sub">자산코드, 사업단 자산번호 열이 포함된 재물조사 엑셀 파일을 올려주세요. 사업단 자산번호(${state.unitPrefix || '접두어'}___) 뒷자리 3자리만 입력해도 자동으로 자산코드와 사업단 자산번호를 찾아줘요.</p>
         <label class="dropzone" id="excelDrop">
           <div class="dz-title">${state.excelLoaded ? `✓ ${state.excelRows.length}건 불러옴 — 다른 파일로 교체하기` : '엑셀 파일을 여기로 끌어오거나 클릭해서 선택'}</div>
           <div class="dz-sub">.xlsx / .xls / .csv</div>
@@ -478,11 +494,11 @@ function render(){
         <div class="candidates">
           ${cands.map((c,i)=>`
             <div class="cand ${p.draft.selIdx===i?'sel':''}" data-cand="${p.id}|${i}">
-              <span class="code">${c.code}</span>
-              <span class="name">${c.name}${c.unitNo ? ' · '+c.unitNo : ''}</span>
+              <span class="code">${c.unitNo}</span>
+              <span class="name">${c.name}${c.code ? ' · '+c.code : ''}</span>
             </div>
           `).join('')}
-        </div>` : (p.draft.suffix.length>0 ? `<div class="empty" style="padding:10px 0;">일치하는 자산코드가 없어요. 아래 칸에 직접 입력해주세요.</div>` : '');
+        </div>` : (p.draft.suffix.length>0 ? `<div class="empty" style="padding:10px 0;">${state.unitPrefix}${p.draft.suffix}와(과) 일치하는 사업단 자산번호가 없어요. 아래 칸에 직접 입력해주세요.</div>` : '');
 
       stageHtml = `
         <div class="stage-progress">
@@ -492,8 +508,8 @@ function render(){
         <div class="photo-wrap"><img src="${p.url}"></div>
 
         <div class="suffix-row">
-          <span class="suffix-label">자산번호 뒷자리</span>
-          <input class="suffix-input" id="suffixInput" maxlength="3" inputmode="numeric" value="${p.draft.suffix}" placeholder="034">
+          <span class="suffix-label">사업단 자산번호 뒷자리<br><span style="font-size:10px;">(${state.unitPrefix}___)</span></span>
+          <input class="suffix-input" id="suffixInput" maxlength="3" inputmode="numeric" value="${p.draft.suffix}" placeholder="028">
         </div>
         ${candHtml}
 
@@ -610,6 +626,19 @@ function attachEvents(){
   if(skipExcel) skipExcel.addEventListener('click', ()=>{ state.step=2; render(); });
   const toStep2 = document.getElementById('toStep2');
   if(toStep2) toStep2.addEventListener('click', ()=>{ state.step=2; render(); });
+
+  const unitPrefixInput = document.getElementById('unitPrefixInput');
+  if(unitPrefixInput){
+    unitPrefixInput.addEventListener('input', (e)=>{
+      state.unitPrefix = e.target.value;
+      const cursorPos = e.target.selectionStart;
+      render();
+      requestAnimationFrame(()=>{
+        const el = document.getElementById('unitPrefixInput');
+        if(el){ el.focus(); el.selectionStart = el.selectionEnd = cursorPos; }
+      });
+    });
+  }
 
   const photoInput = document.getElementById('photoInput');
   if(photoInput){
